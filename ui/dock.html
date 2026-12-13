@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Pulse Dock</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { overflow: hidden; background: transparent; color: #fff; user-select: none;
+    font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+  #dock { width: 100%; border-radius: 22px; white-space: nowrap;
+    background: radial-gradient(70% 140% at 8% -30%, rgba(255,255,255,.20), transparent 60%),
+      linear-gradient(170deg, rgba(40,46,92,.14), rgba(14,14,34,.24));
+    text-shadow: 0 1px 4px rgba(0,0,0,.65);
+    /* Away until shown, so the window never appears with the dock already in place and then jumps. */
+    transform: translateY(100%); opacity: 0; transition: transform .2s ease-out, opacity .2s ease-out;
+    box-shadow: inset 0 1.5px 0 rgba(255,255,255,.55), inset 0 -1px 0 rgba(255,255,255,.28), inset 1px 0 0 rgba(160,225,255,.38),
+      inset -1px 0 0 rgba(255,150,225,.34); }
+  .in #dock { transform: none; opacity: 1; }
+  #bar { display: flex; width: max-content; margin: 0 auto; align-items: center; justify-content: center; gap: 6px; height: 68px; padding: 0 12px; }
+  button { font: inherit; color: inherit; border: 0; cursor: pointer; position: relative; flex: none; display: flex; align-items: center; justify-content: center;
+    height: 48px; min-width: 48px; border-radius: 14px; background: linear-gradient(165deg, rgba(255,255,255,.17), rgba(255,255,255,.03) 55%, rgba(255,255,255,.10));
+    box-shadow: inset 0 1px 1px rgba(255,255,255,.6), inset 0 -1px 1px rgba(255,255,255,.22), 0 3px 10px rgba(0,0,0,.28); transition: transform .14s, background .14s; }
+  button:hover { transform: translateY(-3px) scale(1.06); background: linear-gradient(165deg, rgba(255,255,255,.40), rgba(255,255,255,.16) 55%, rgba(255,255,255,.28)); }
+  button svg { width: 22px; height: 22px; fill: #fff; }
+  button img { width: 30px; height: 30px; pointer-events: none; filter: drop-shadow(0 2px 3px rgba(0,0,0,.35)); }
+  .running::after { content: ""; position: absolute; bottom: 3px; left: 50%; width: 6px; height: 3px; margin-left: -3px; border-radius: 2px; background: rgba(255,255,255,.8); transition: width .2s, margin .2s; }
+  .front::after { width: 18px; margin-left: -9px; background: #7ad7ff; }
+  #search { padding: 0 16px 0 14px; gap: 9px; font-size: 13px; min-width: 130px; justify-content: flex-start; border-radius: 24px; }
+  #search svg { width: 17px; height: 17px; fill: none; stroke: #fff; stroke-width: 2.2; }
+  .gap { width: 1px; height: 32px; margin: 0 4px; background: rgba(255,255,255,.28); flex: none; }
+  .small { min-width: 40px; }
+  #clock { flex-direction: column; padding: 0 10px; font-size: 12px; line-height: 1.35; align-items: flex-end; }
+  .orb { width: 26px; height: 26px; border-radius: 50%; background: radial-gradient(circle, #fff 0 8%, transparent 34%),
+    radial-gradient(circle at 30% 68%, #5ee7ff, transparent 62%), radial-gradient(circle at 74% 62%, #ff6fd8, transparent 58%),
+    radial-gradient(circle at 55% 26%, #7b5cff, transparent 66%), rgba(160,180,255,.3); box-shadow: inset 0 1px 1px #fff, 0 0 10px rgba(130,150,255,.7); }
+  #menu { max-width: var(--room, none); display: flex; flex-direction: column; align-items: center; gap: 7px; width: max-content; margin: 0 auto; padding: 12px 12px 4px; }
+  #menu:empty { display: none; }
+  #menu .title { font-size: 12px; font-weight: 600; opacity: .85; }
+  #cards { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+  .card { width: 212px; padding: 5px 6px 6px; border-radius: 13px; cursor: pointer; background: linear-gradient(165deg, rgba(20,22,48,.62), rgba(12,12,30,.70));
+    box-shadow: inset 0 1px 1px rgba(255,255,255,.55), inset 0 -1px 1px rgba(255,255,255,.2); }
+  .card:hover { background: linear-gradient(165deg, rgba(90,100,170,.70), rgba(40,40,90,.76)); }
+  .card header { display: flex; align-items: center; gap: 6px; font-size: 12px; margin-bottom: 4px; }
+  .card header span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .card button { height: 22px; min-width: 22px; border-radius: 7px; font-size: 11px; box-shadow: none; }
+  .card button:hover { transform: none; background: #e0475b; }
+  .thumb { height: 120px; display: flex; align-items: center; justify-content: center; font-size: 11px; opacity: .95; }
+  .thumb img { max-width: 100%; max-height: 100%; border-radius: 6px; }
+  .thumb.icon img { width: 40px; height: 40px; margin-right: 8px; }
+  #menu > button { height: 28px; padding: 0 14px; border-radius: 9px; font-size: 12px; }
+  #menu > button:hover { transform: none; }
+  .dragging { transform: scale(1.12) !important; opacity: .8; }
+</style>
+</head>
+<body>
+<div id="dock">
+  <div id="menu"></div>
+  <div id="bar">
+    <button id="start" title="Start" aria-label="Start"><svg viewBox="0 0 24 24"><path d="M3 3h8.4v8.4H3zM12.6 3H21v8.4h-8.4zM3 12.6h8.4V21H3zM12.6 12.6H21V21h-8.4z"/></svg></button>
+    <button id="search" title="Search" aria-label="Search"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>Search</button>
+    <div class="gap"></div>
+    <div id="apps" style="display:contents"></div>
+    <div class="gap"></div>
+    <button id="pulse" class="small" title="Pulse (right-click for settings)" aria-label="Pulse"><div class="orb"></div></button>
+    <button id="tray" class="small" title="Show the Windows taskbar, for background app icons" aria-label="Background apps"><svg viewBox="0 0 24 24"><path d="M12 8l7 7-1.6 1.6L12 11.2l-5.4 5.4L5 15z"/></svg></button>
+    <button id="quick" title="Wi-Fi, sound and battery. Scroll to change the volume." aria-label="Quick settings">
+      <svg viewBox="0 0 24 24"><path d="M12 19.5l-2.3-2.8a3.6 3.6 0 014.6 0zM6.8 13.3a8 8 0 0110.4 0l-1.6 2a5.6 5.6 0 00-7.2 0zM3 9a13.6 13.6 0 0118 0l-1.6 2a11 11 0 00-14.8 0z"/></svg>
+      <svg viewBox="0 0 24 24" style="margin-left:6px"><path d="M4 9h3.5L13 4.5v15L7.500 15H4zM16 8.5a5 5 0 010 7l-1.1-1.3a3.2 3.2 0 000-4.4z"/></svg></button>
+    <button id="clock" title="Calendar and notifications" aria-label="Calendar and notifications"><span id="time"></span><span id="date"></span></button>
+  </div>
+</div>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const send = msg => window.ipc?.postMessage(JSON.stringify(msg));
+const command = line => send({ type: 'command', line });
+let items = [], menuKey = null;
+document.documentElement.style.setProperty('--room', `${window.__ROOM__ || 4000}px`);
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+// ---- the windows of one app, with a picture of each
+const pictures = {};                        // window id -> what it looked like last
+let hoverTimer = 0, leaveTimer = 0, refresh = 0;
+
+function closeMenu() {
+  clearTimeout(hoverTimer); clearTimeout(leaveTimer); clearInterval(refresh);
+  leaveTimer = 0;
+  if (!menuKey) return;
+  menuKey = null;
+  $('menu').replaceChildren();
+  send({ type: 'menu', open: false });
+}
+
+function fill(thumb, id, item) {
+  const picture = pictures[id];
+  thumb.classList.toggle('icon', !picture);
+  let img = thumb.querySelector('img');
+  if (!img) { img = el('img'); img.alt = ''; thumb.replaceChildren(img, el('span')); }
+  img.src = picture || item.icon || '';
+  thumb.querySelector('span').textContent = picture ? '' : 'No preview while minimized';
+}
+
+function openMenu(item) {
+  const fresh = menuKey !== item.key;
+  clearTimeout(hoverTimer);
+  menuKey = item.key;
+  if (fresh) {
+    const again = el('button', '', item.windows.length ? 'Open another window' : 'Open');
+    again.onclick = () => { command(`new ${menuKey}`); closeMenu(); };
+    $('menu').replaceChildren(el('div', 'title', item.name), Object.assign(el('div'), { id: 'cards' }), again);
+    send({ type: 'menu', open: true });
+    clearInterval(refresh);
+    command(`preview ${item.key}`);
+    refresh = setInterval(() => command(`preview ${menuKey}`), 1200);
+  }
+  // keep the cards that are already there, so a click is never lost to a redraw
+  const cards = $('cards'), have = new Map([...cards.children].map(c => [c.dataset.id, c]));
+  for (const w of item.windows) {
+    const id = String(w.id);
+    let card = have.get(id);
+    if (!card) {
+      card = el('div', 'card');
+      card.dataset.id = id;
+      const head = document.createElement('header'), x = el('button', '', '✕'), thumb = el('div', 'thumb');
+      x.title = 'Close window';
+      x.onclick = e => { e.stopPropagation(); command(`close ${id}`); };
+      head.append(el('span'), x);
+      card.append(head, thumb);
+      card.onclick = () => { command(`activate ${id}`); closeMenu(); };
+      fill(thumb, id, item);
+      cards.append(card);
+    }
+    have.delete(id);
+    card.title = w.title;
+    card.querySelector('header span').textContent = w.title;
+  }
+  for (const card of have.values()) card.remove();
+  requestAnimationFrame(report);
+}
+
+// The menu closes a moment after the pointer leaves it and the app it belongs to.
+addEventListener('mousemove', e => {
+  if (!menuKey) return;
+  const inside = e.target.closest('#menu') || e.target.closest('.app')?.dataset.key === menuKey;
+  if (inside) { clearTimeout(leaveTimer); leaveTimer = 0; }
+  else if (!leaveTimer) leaveTimer = setTimeout(closeMenu, 500);
+});
+
+// ---- the apps
+let drag = null, order = window.__ORDER__ || [];
+const rank = key => (order.indexOf(key) + 1) || 1e6;
+
+function appButton(key) {
+  const b = el('button', 'app');
+  b.dataset.key = key;
+  b.append(el('img'));
+  b.firstChild.alt = '';
+  b.onclick = () => {
+    if (b.dataset.dragged) { delete b.dataset.dragged; return; }
+    const item = items.find(i => i.key === key);
+    if (item.windows.length > 1) openMenu(item);
+    else { closeMenu(); command(`click ${key}`); }
+  };
+  b.oncontextmenu = () => openMenu(items.find(i => i.key === key));
+  b.onauxclick = e => { if (e.button === 1) command(`new ${key}`); };
+  b.onmouseenter = () => {
+    const item = items.find(i => i.key === key);
+    clearTimeout(hoverTimer);
+    if (!drag && item?.windows.length) hoverTimer = setTimeout(() => openMenu(item), menuKey ? 150 : 550);
+  };
+  b.onmouseleave = () => clearTimeout(hoverTimer);
+  b.onpointerdown = e => { delete b.dataset.dragged; if (e.button === 0) drag = { b, x: e.clientX, moved: false }; };
+  return b;
+}
+
+addEventListener('pointermove', e => {
+  if (!drag) return;
+  if (!(e.buttons & 1)) { drop(); return; }
+  if (!drag.moved && Math.abs(e.clientX - drag.x) < 10) return;
+  if (!drag.moved) { drag.moved = true; closeMenu(); drag.b.classList.add('dragging'); }
+  const others = [...$('apps').children].filter(c => c !== drag.b);
+  const next = others.find(c => { const r = c.getBoundingClientRect(); return e.clientX < r.left + r.width / 2; });
+  if (next !== drag.b.nextElementSibling) $('apps').insertBefore(drag.b, next || null);
+});
+function drop() {
+  if (!drag) return;
+  const { b, moved } = drag;
+  drag = null;
+  if (!moved) return;
+  b.classList.remove('dragging');
+  b.dataset.dragged = '1';                               // the click that follows is not a click
+  const keys = [...$('apps').children].map(c => c.dataset.key);
+  order = [...keys, ...order.filter(k => !keys.includes(k))].slice(0, 100);   // closed apps keep their place
+  send({ type: 'order', keys: order });
+}
+addEventListener('pointerup', drop);
+
+function show(list) {
+  if (drag) return;
+  const apps = $('apps'), have = new Map([...apps.children].map(c => [c.dataset.key, c]));
+  const sorted = list.map((item, i) => [item, i]).sort((a, b) => rank(a[0].key) - rank(b[0].key) || a[1] - b[1]).map(x => x[0]);
+  sorted.forEach((item, i) => {
+    const b = have.get(item.key) || appButton(item.key);
+    have.delete(item.key);
+    b.classList.toggle('running', item.windows.length > 0);
+    b.classList.toggle('front', item.windows.some(w => w.front));
+    b.title = item.windows.length ? '' : item.name;
+    b.setAttribute('aria-label', item.name);
+    if (b.firstChild.getAttribute('src') !== item.icon) b.firstChild.src = item.icon || '';
+    if (apps.children[i] !== b) apps.insertBefore(b, apps.children[i] || null);
+  });
+  for (const b of have.values()) b.remove();
+}
+
+function tick() {
+  const d = new Date();
+  $('time').textContent = d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  $('date').textContent = d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+}
+
+// The window is made to fit the content, so the dock grows and shrinks with the number of apps. The bar's
+// width comes from its own buttons, never from the window's, so resizing cannot set off another resize.
+let reported = '', listed = '';
+function report() {
+  const bar = $('bar');
+  bar.style.zoom = 1;
+  const room = window.__ROOM__ || 4000, natural = bar.offsetWidth;
+  if (natural > room) bar.style.zoom = room / natural;     // very many apps: everything gets a little smaller
+  const size = { width: Math.ceil(Math.min(Math.max(natural, $('menu').offsetWidth), room)), height: Math.ceil($('dock').getBoundingClientRect().height) };
+  if (JSON.stringify(size) !== reported) { reported = JSON.stringify(size); send({ type: 'size', ...size }); }
+}
+
+window.dock = {
+  items(data) {
+    const now = JSON.stringify(data.items);
+    if (now === listed) return;                  // nothing changed: leave the buttons alone
+    listed = now;
+    items = data.items;
+    show(items);
+    if (menuKey) {
+      const item = items.find(i => i.key === menuKey);
+      if (item && item.windows.length) openMenu(item); else closeMenu();
+    }
+    requestAnimationFrame(report);
+  },
+  previews(data) {
+    Object.assign(pictures, data.previews);
+    const item = items.find(i => i.key === menuKey);
+    if (!item) return;
+    for (const card of $('cards').children) fill(card.querySelector('.thumb'), card.dataset.id, item);
+  },
+  shown() { tick(); document.documentElement.classList.add('in'); },
+  hidden() { drop(); closeMenu(); document.documentElement.classList.remove('in'); },
+};
+
+// Scrolling over the sound button changes the volume.
+let turned = 0;
+$('quick').addEventListener('wheel', e => {
+  e.preventDefault();
+  if (performance.now() - turned < 50) return;
+  turned = performance.now();
+  send({ type: 'volume', up: e.deltaY < 0 });
+}, { passive: false });
+for (const id of ['start', 'search', 'quick', 'tray', 'pulse']) $(id).onclick = () => send({ type: id });
+$('clock').onclick = () => send({ type: 'notify' });
+$('pulse').oncontextmenu = () => send({ type: 'settings' });
+addEventListener('contextmenu', e => e.preventDefault());
+new ResizeObserver(report).observe($('menu'));
+setInterval(tick, 5000);
+tick();
+requestAnimationFrame(report);
+send({ type: 'ready' });
+</script>
+</body>
+</html>

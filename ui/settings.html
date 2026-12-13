@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Pulse Settings</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; color: #f2f3f8; padding: 22px 24px 28px;
+    background: linear-gradient(160deg, #1d2140, #11121f 60%, #1b1330); background-attachment: fixed; user-select: none; }
+  h2 { font-size: 12px; letter-spacing: .09em; text-transform: uppercase; color: #9aa0c3; margin: 20px 0 9px; }
+  h2:first-child { margin-top: 0; }
+  .card { background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.12); border-radius: 14px; padding: 4px 14px; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .tile { height: 70px; border-radius: 13px; border: 2px solid transparent; cursor: pointer; color: #fff; font: 600 13px inherit;
+    display: flex; align-items: flex-end; padding: 8px 10px; text-shadow: 0 1px 5px rgba(0,0,0,.7); }
+  .tile[aria-checked="true"] { border-color: #fff; box-shadow: 0 0 0 3px rgba(120,150,255,.55); }
+  label.row, .row { display: flex; align-items: center; justify-content: space-between; min-height: 44px; font-size: 14px; }
+  .row + .row { border-top: 1px solid rgba(255,255,255,.09); }
+  input[type=checkbox] { appearance: none; width: 40px; height: 23px; border-radius: 12px; background: #4a4d66; position: relative; cursor: pointer; flex: none; }
+  input[type=checkbox]::after { content: ""; position: absolute; top: 2px; left: 2px; width: 19px; height: 19px; border-radius: 50%; background: #fff; transition: left .15s; }
+  input[type=checkbox]:checked { background: #34c759; }
+  input[type=checkbox]:checked::after { left: 19px; }
+  select, input[type=text], input[type=password], button.plain { background: #2a2d47; color: #fff; border: 1px solid rgba(255,255,255,.16); border-radius: 8px; padding: 6px 10px; font: 13px inherit; }
+  button.plain { cursor: pointer; }
+  button.plain:hover { background: #383c5e; }
+  button.plain.armed { background: #c0394d; border-color: #ff8a9a; }
+  .city { gap: 8px; }
+  .city input { flex: 1; min-width: 0; }
+  .city span { color: #9aa0c3; font-size: 12px; width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .add { display: flex; gap: 8px; padding: 9px 0; }
+  .item { gap: 8px; }
+  .item input[type=text] { min-width: 0; }
+  .item .name { width: 120px; }
+  .item .grow { flex: 1; }
+  .item label { display: flex; align-items: center; gap: 5px; font-size: 12px; color: #9aa0c3; }
+  input[type=date] { background: #2a2d47; color: #fff; color-scheme: dark; border: 1px solid rgba(255,255,255,.16); border-radius: 8px; padding: 5px 8px; font: 13px inherit; }
+  input[type=range] { width: 170px; accent-color: #8f9dff; }
+  .add input { flex: 1; }
+  #msg { color: #ffb4a8; font-size: 12px; padding-bottom: 6px; }
+  #msg:empty { display: none; }
+  p.note { color: #9aa0c3; font-size: 12px; margin-top: 16px; }
+  .slide { position: relative; display: grid; grid-template-columns: 1fr 1fr; padding: 3px; border-radius: 22px; background: rgba(0,0,0,.35); }
+  .slide i { position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc(50% - 3px); border-radius: 19px; transition: transform .25s ease;
+    background: linear-gradient(165deg, rgba(150,170,255,.75), rgba(120,100,255,.55)); box-shadow: inset 0 1px 1px rgba(255,255,255,.6), 0 2px 8px rgba(0,0,0,.35); }
+  .slide.right i { transform: translateX(100%); }
+  .slide button { position: relative; background: none; border: 0; color: #fff; font: 600 13px inherit; height: 34px; cursor: pointer; }
+</style>
+</head>
+<body>
+  <h2>Background</h2>
+  <div class="grid" id="scenes" role="radiogroup"></div>
+  <div class="card" style="margin-top:10px" id="cycleRow">
+    <label class="row">Change scene every
+      <select id="cycleMinutes"><option value="1">1 minute</option><option value="5">5 minutes</option><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60">hour</option></select>
+    </label>
+  </div>
+
+  <div class="card" style="margin-top:10px" id="photoCard">
+    <div class="row"><span id="photoNote"></span><button class="plain" id="openPhotos">Open folder</button></div>
+  </div>
+
+  <div class="card" style="margin-top:10px">
+    <label class="row">Ambient sounds <input type="checkbox" id="ambient"></label>
+    <label class="row">Ambient volume <input type="range" id="ambientVolume" min="5" max="100" step="5"></label>
+  </div>
+
+  <div class="card" style="margin-top:10px" id="sunCard">
+    <label class="row">Follow the real sun and moon <input type="checkbox" id="followSun"></label>
+  </div>
+
+  <h2>Taskbar</h2>
+  <div class="card" style="padding:12px 14px">
+    <div class="slide" id="bar" role="radiogroup" aria-label="Taskbar">
+      <i></i>
+      <button role="radio" data-glass="1">Pulse glass dock</button>
+      <button role="radio" data-glass="">Windows taskbar</button>
+    </div>
+    <p class="note" style="margin-top:9px">The glass dock slides up when you touch the bottom of the main screen.</p>
+  </div>
+
+  <h2>Clock</h2>
+  <div class="card">
+    <label class="row">Clock font
+      <select id="font"><option value="refined">Refined</option><option value="light">Light</option><option value="modern">Modern</option><option value="serif">Serif</option><option value="rounded">Rounded (original)</option></select>
+    </label>
+    <label class="row">Hide desktop icons (hover the top-left tab to show them) <input type="checkbox" id="hideIcons"></label>
+    <label class="row">Daily quote <input type="checkbox" id="showQuote"></label>
+    <label class="row">24-hour time <input type="checkbox" id="hour24"></label>
+    <label class="row">Start with Windows <input type="checkbox" id="autostart"></label>
+  </div>
+
+  <h2>Live extras</h2>
+  <div class="card">
+    <label class="row">Weather on the wallpaper <input type="checkbox" id="weather"></label>
+    <label class="row">City for weather and sky <select id="location"></select></label>
+    <label class="row">Temperature <select id="tempUnit"><option value="auto">Automatic</option><option value="c">Celsius</option><option value="f">Fahrenheit</option></select></label>
+    <label class="row">Show what’s playing <input type="checkbox" id="showMedia"></label>
+    <label class="row">System monitor (CPU, memory, graphics) <input type="checkbox" id="stats"></label>
+    <label class="row">Ignore the wake word in full-screen games and videos <input type="checkbox" id="gameMode"></label>
+    <label class="row">Other monitors show <select id="otherScreens"><option value="same">The same as the main one</option><option value="clock">Just the clock</option><option value="agenda">Today’s calendar and to-dos</option></select></label>
+    <label class="row" style="gap:12px">Calendar link <input type="password" id="calendarUrl" placeholder="Private iCal (.ics) address" style="flex:1;min-width:0"></label>
+  </div>
+  <p class="note">Google Calendar: Settings → your calendar → “Secret address in iCal format”. Outlook: Settings → Calendar → Shared calendars → Publish → ICS. Treat the link like a password. Ctrl+Shift+Space opens Pulse from anywhere.</p>
+
+  <h2>Pulse assistant</h2>
+  <div class="card">
+    <label class="row">Let Pulse use files, apps and games <input type="checkbox" id="actions"></label>
+    <label class="row">Let Pulse see the screen and control apps <input type="checkbox" id="screen"></label>
+    <label class="row">Listen for my voice <input type="checkbox" id="micEnabled"></label>
+    <label class="row">Wake words <select id="wakePhrase"><option value="pulse">“Pulse”</option><option value="hey pulse">“Hey Pulse”</option></select></label>
+    <label class="row">Read answers aloud <select id="speak"><option value="voice">When I ask by voice</option><option value="always">Always</option><option value="never">Never</option></select></label>
+    <div class="row">Voice
+      <span style="display:flex;gap:8px">
+        <select id="voice">
+          <optgroup label="American, female"><option value="1">Bella</option><option value="3">Sarah</option><option value="2">Nicole</option><option value="4">Sky</option></optgroup>
+          <optgroup label="American, male"><option value="5">Adam</option><option value="6">Michael</option></optgroup>
+          <optgroup label="British, female"><option value="7">Emma</option><option value="8">Isabella</option></optgroup>
+          <optgroup label="British, male"><option value="9">George</option><option value="10">Lewis</option></optgroup>
+          <optgroup label="Basic"><option value="windows">Windows voice</option></optgroup>
+        </select>
+        <button class="plain" id="preview">Preview</button>
+      </span>
+    </div>
+    <label class="row">Interrupt by talking (best with a headset) <input type="checkbox" id="interrupt"></label>
+    <label class="row">Claude model <select id="model"><option value="haiku">Haiku (fastest)</option><option value="sonnet">Sonnet (balanced)</option><option value="opus">Opus (most thorough)</option></select></label>
+  </div>
+
+  <h2>Routines</h2>
+  <div class="card">
+    <div id="routineList"></div>
+    <div class="row"><button class="plain" id="addRoutine">Add a routine</button></div>
+  </div>
+  <p class="note">Say or type a routine’s name to run it. Steps are separated by commas: an app’s name as it appears in the Start menu, a web address starting https://, “play music”, “pause music”, “focus 25” or “lock”.</p>
+
+  <h2>Countdowns</h2>
+  <div class="card">
+    <div id="countdownList"></div>
+    <div class="row"><button class="plain" id="addCountdown">Add a countdown</button></div>
+  </div>
+
+  <h2>World clocks</h2>
+  <div class="card">
+    <label class="row">Show city times under the date <input type="checkbox" id="showCities"></label>
+    <div id="cityList"></div>
+    <div class="row"><div class="add" style="flex:1">
+      <input type="text" id="newCity" list="places" placeholder="Type a city, e.g. Paris">
+      <datalist id="places"></datalist>
+      <button class="plain" id="add">Add</button>
+    </div></div>
+    <div id="msg"></div>
+  </div>
+  <p class="note">Changes apply to your wallpaper right away. Up to 6 cities.</p>
+
+  <h2>Close Pulse</h2>
+  <div class="card">
+    <div class="row">Stop the wallpaper and assistant <button class="plain" id="quit">Quit Pulse</button></div>
+  </div>
+  <p class="note">Your Windows taskbar and desktop icons come back. To start Pulse again, open it from the Start menu.</p>
+
+<script src="places.js"></script>
+<script>
+const SCENES = [
+  ['mountains', 'Mountains', 'linear-gradient(#3d6fc0, #f2b9a0 55%, #24475a 60%, #0a2320)'],
+  ['desert', 'Desert', 'linear-gradient(#2b1d55, #f5785c 50%, #ffb15a 58%, #a8482c 60%, #3c1420)'],
+  ['ocean', 'Ocean', 'linear-gradient(#05081c, #2f5a80 55%, #16304f 60%, #03060f)'],
+  ['aurora', 'Aurora', 'linear-gradient(#1a0b40, #1fd18f 55%, #0a3038 70%, #020a10)'],
+  ['space', 'Space', 'radial-gradient(circle at 75% 70%, #e0a070 0 9px, transparent 10px), radial-gradient(circle at 30% 30%, #7a3bb0, #0a0820 70%)'],
+  ['photos', 'My photos', 'linear-gradient(135deg, #31406e, #7a4a8c 55%, #c9785c)'],
+  ['cycle', 'Rotate all', 'linear-gradient(115deg, #3d6fc0 0 20%, #f5785c 20% 40%, #2f5a80 40% 60%, #1fd18f 60% 80%, #7a3bb0 80%)'],
+];
+// Friendly names, including big cities that are not time zone names themselves.
+const EXTRA = {
+  'San Francisco': 'America/Los_Angeles', 'Seattle': 'America/Los_Angeles', 'Las Vegas': 'America/Los_Angeles',
+  'Washington DC': 'America/New_York', 'Boston': 'America/New_York', 'Miami': 'America/New_York', 'Atlanta': 'America/New_York',
+  'Dallas': 'America/Chicago', 'Houston': 'America/Chicago', 'Montreal': 'America/Toronto',
+  'Beijing': 'Asia/Shanghai', 'Delhi': 'Asia/Kolkata', 'Mumbai': 'Asia/Kolkata', 'Bangalore': 'Asia/Kolkata', 'Kolkata': 'Asia/Kolkata',
+  'Kyiv': 'Europe/Kyiv', 'Ho Chi Minh City': 'Asia/Ho_Chi_Minh', 'Kathmandu': 'Asia/Kathmandu', 'Abu Dhabi': 'Asia/Dubai', 'UTC': 'UTC',
+};
+const PLACES = new Map();
+for (const tz of Intl.supportedValuesOf('timeZone')) PLACES.set(tz.split('/').pop().replace(/_/g, ' '), tz);
+for (const [name, tz] of Object.entries(EXTRA)) PLACES.set(name, tz);
+
+const state = window.__STATE__ || { settings: {}, autostart: false };
+const s = { background: 'mountains', cycleMinutes: 15, hour24: false, showCities: true,
+  font: 'refined', followSun: false, location: '', showQuote: true,
+  micEnabled: true, wakePhrase: 'pulse', speak: 'voice', model: 'sonnet', voice: '1', actions: true, screen: false, interrupt: true,
+  weather: true, tempUnit: 'auto', showMedia: true, gameMode: true, calendarUrl: '', otherScreens: 'same', hideIcons: true, glassDock: true, ambient: false, ambientVolume: 35, stats: true, photoFolder: '', routines: [],
+  cities: [{ name: 'New York', tz: 'America/New_York' }, { name: 'London', tz: 'Europe/London' }, { name: 'Tokyo', tz: 'Asia/Tokyo' }],
+  ...state.settings };
+const $ = id => document.getElementById(id);
+const send = msg => window.ipc && window.ipc.postMessage(JSON.stringify(msg));
+const save = () => send({ type: 'save', settings: s });
+
+function renderScenes() {
+  $('scenes').replaceChildren(...SCENES.map(([id, label, art]) => {
+    const b = document.createElement('button');
+    b.className = 'tile'; b.textContent = label; b.style.background = art;
+    b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', s.background === id);
+    b.onclick = () => { s.background = id; renderScenes(); save(); };
+    return b;
+  }));
+  $('cycleRow').style.display = s.background === 'cycle' ? '' : 'none';
+  $('photoCard').style.display = s.background === 'photos' ? '' : 'none';
+  if (s.background === 'photos') $('cycleRow').style.display = '';
+  $('sunCard').style.display = ['mountains', 'desert', 'ocean', 'cycle'].includes(s.background) ? '' : 'none';
+}
+
+function renderCities() {
+  $('cityList').replaceChildren(...s.cities.map((city, i) => {
+    const row = document.createElement('div'); row.className = 'row city';
+    const name = document.createElement('input'); name.type = 'text'; name.value = city.name; name.maxLength = 30;
+    name.onchange = () => { city.name = name.value.trim() || city.name; name.value = city.name; save(); };
+    const zone = document.createElement('span'); zone.textContent = city.tz;
+    const up = button('↑', () => { if (i) { [s.cities[i - 1], s.cities[i]] = [s.cities[i], s.cities[i - 1]]; renderCities(); save(); } });
+    const del = button('✕', () => { s.cities.splice(i, 1); renderCities(); save(); });
+    row.append(name, zone, up, del);
+    return row;
+  }));
+}
+function button(text, onclick) {
+  const b = document.createElement('button'); b.className = 'plain'; b.textContent = text; b.onclick = onclick; return b;
+}
+
+function addCity() {
+  const typed = $('newCity').value.trim().toLowerCase();
+  if (!typed) return;
+  if (s.cities.length >= 6) { $('msg').textContent = 'You can show up to 6 cities. Remove one first.'; return; }
+  const names = [...PLACES.keys()];
+  const name = names.find(n => n.toLowerCase() === typed) || names.find(n => n.toLowerCase().startsWith(typed));
+  if (!name) { $('msg').textContent = 'City not found. Try the largest city in that time zone.'; return; }
+  s.cities.push({ name, tz: PLACES.get(name) });
+  s.showCities = true; $('showCities').checked = true;
+  $('newCity').value = ''; $('msg').textContent = '';
+  renderCities(); save();
+}
+
+$('places').replaceChildren(...[...PLACES.keys()].sort().map(n => new Option(n)));
+$('add').onclick = addCity;
+$('newCity').onkeydown = e => { if (e.key === 'Enter') addCity(); };
+for (const id of ['hour24', 'showCities', 'showQuote', 'followSun', 'micEnabled', 'actions', 'screen', 'interrupt', 'weather', 'showMedia', 'gameMode', 'hideIcons', 'ambient', 'stats']) {
+  $(id).checked = s[id];
+  $(id).onchange = () => { s[id] = $(id).checked; renderScenes(); save(); };
+}
+$('location').replaceChildren(new Option(`Automatic (${skyLocation('').name})`, ''), ...Object.keys(SKY_PLACES).sort().map(n => new Option(n)));
+for (const id of ['location', 'font', 'wakePhrase', 'speak', 'model', 'voice', 'tempUnit', 'calendarUrl', 'otherScreens']) {
+  $(id).value = s[id];
+  $(id).onchange = () => { s[id] = $(id).value; save(); };
+}
+$('cycleMinutes').value = s.cycleMinutes;
+$('cycleMinutes').onchange = () => { s.cycleMinutes = Number($('cycleMinutes').value); save(); };
+const SAMPLE = 'Hi, I’m Pulse. It’s good to meet you. What’s on your mind?';
+let sample = null;
+function previewDone() { $('preview').disabled = false; $('preview').textContent = 'Preview'; }
+function sayWithWindows() {
+  const u = new SpeechSynthesisUtterance(SAMPLE);
+  u.lang = 'en-US';
+  u.voice = speechSynthesis.getVoices().find(v => v.localService && v.lang === 'en-US') || null;
+  speechSynthesis.speak(u);
+  previewDone();
+}
+window.playPreview = data => {
+  if (!data) { sayWithWindows(); return; }
+  sample = new Audio('data:audio/wav;base64,' + data);
+  sample.play();
+  previewDone();
+};
+$('preview').onclick = () => {
+  if (sample) sample.pause();
+  speechSynthesis.cancel();
+  if (s.voice === 'windows') { sayWithWindows(); return; }
+  $('preview').disabled = true; $('preview').textContent = 'Loading…';
+  send({ type: 'preview', voice: s.voice, text: SAMPLE });
+};
+function showBar() {
+  $('bar').classList.toggle('right', !s.glassDock);
+  for (const b of $('bar').querySelectorAll('button')) b.setAttribute('aria-checked', !!b.dataset.glass === !!s.glassDock);
+}
+for (const b of $('bar').querySelectorAll('button')) b.onclick = () => { s.glassDock = !!b.dataset.glass; showBar(); save(); };
+showBar();
+// ---- ambient volume and photos
+$('ambientVolume').value = s.ambientVolume;
+$('ambientVolume').onchange = () => { s.ambientVolume = Number($('ambientVolume').value); save(); };
+const photos = state.photos || { folder: 'Pictures\\Pulse Wallpapers', count: 0 };
+$('photoNote').textContent = photos.count ? `${photos.count} picture${photos.count > 1 ? 's' : ''} in your folder` : 'Put pictures in the folder to see them';
+$('photoNote').title = photos.folder;
+$('openPhotos').onclick = () => send({ type: 'photos' });
+
+// ---- routines and countdowns
+function field(cls, value, placeholder, onchange, type = 'text') {
+  const i = document.createElement('input');
+  i.type = type; i.className = cls; i.value = value; i.placeholder = placeholder; i.setAttribute('aria-label', placeholder);
+  i.onchange = () => onchange(i.value);
+  return i;
+}
+function renderRoutines() {
+  $('routineList').replaceChildren(...s.routines.map((r, i) => {
+    const row = document.createElement('div'); row.className = 'row item';
+    row.append(field('name', r.name, 'Name', v => { r.name = v; save(); }),
+      field('grow', r.steps, 'Steam, Discord, play music', v => { r.steps = v; save(); }),
+      button('✕', () => { s.routines.splice(i, 1); renderRoutines(); save(); }));
+    return row;
+  }));
+}
+$('addRoutine').onclick = () => { s.routines.push({ name: '', steps: '' }); renderRoutines(); };
+
+let countdowns = state.countdowns || [];
+const saveCountdowns = () => send({ type: 'countdowns', list: countdowns });
+function renderCountdowns() {
+  $('countdownList').replaceChildren(...countdowns.map((c, i) => {
+    const row = document.createElement('div'); row.className = 'row item';
+    const yearly = document.createElement('label'), box = document.createElement('input');
+    box.type = 'checkbox'; box.checked = c.yearly; box.onchange = () => { c.yearly = box.checked; saveCountdowns(); };
+    yearly.append(box, 'yearly');
+    row.append(field('grow', c.name, 'What is coming', v => { c.name = v; saveCountdowns(); }),
+      field('', c.date, 'Date', v => { c.date = v; saveCountdowns(); }, 'date'), yearly,
+      button('✕', () => { countdowns.splice(i, 1); renderCountdowns(); saveCountdowns(); }));
+    return row;
+  }));
+}
+$('addCountdown').onclick = () => { countdowns.push({ name: '', date: '', yearly: false }); renderCountdowns(); };
+renderRoutines();
+renderCountdowns();
+// A second click confirms, so a stray one does not close everything.
+let armed = 0;
+$('quit').onclick = () => {
+  if (armed) { send({ type: 'quit' }); return; }
+  $('quit').textContent = 'Click again to quit';
+  $('quit').classList.add('armed');
+  armed = setTimeout(() => { armed = 0; $('quit').textContent = 'Quit Pulse'; $('quit').classList.remove('armed'); }, 4000);
+};
+$('autostart').checked = state.autostart;
+$('autostart').onchange = () => send({ type: 'autostart', enabled: $('autostart').checked });
+renderScenes();
+renderCities();
+</script>
+</body>
+</html>

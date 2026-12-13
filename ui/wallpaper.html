@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Pulse</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #05060d; user-select: none;
+    font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; }
+  #info { position: fixed; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; color: #fff; }
+  #date { font-weight: 600; letter-spacing: .01em; text-shadow: 0 1px 2px rgba(0,0,0,.35), 0 2px 24px rgba(0,0,0,.45); white-space: nowrap; }
+  #cities { display: flex; flex-wrap: wrap; justify-content: center; gap: 1.4vmin; margin-top: 2.6vmin; max-width: 94vw; }
+  .city { min-width: 17vmin; padding: 1.3vmin 2.2vmin 1.5vmin; border-radius: 2.6vmin; text-align: center;
+    background: linear-gradient(160deg, rgba(255,255,255,.20), rgba(255,255,255,.07) 55%, rgba(255,255,255,.13));
+    backdrop-filter: blur(18px) saturate(1.5); -webkit-backdrop-filter: blur(18px) saturate(1.5);
+    box-shadow: inset 0 1px 1px rgba(255,255,255,.55), inset 0 -1px 1px rgba(255,255,255,.18), 0 1vmin 3vmin rgba(0,0,0,.22);
+    text-shadow: 0 1px 8px rgba(0,0,0,.4); }
+  .city .name { font-size: 1.55vmin; font-weight: 600; opacity: .92; white-space: nowrap; }
+  .city .time { font-size: 3.6vmin; font-weight: 600; line-height: 1.15; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .city .time small { font-size: 1.6vmin; margin-left: .4vmin; }
+  .city .diff { font-size: 1.3vmin; opacity: .78; white-space: nowrap; }
+  #quote { margin-top: 2.6vmin; max-width: min(86vw, 105vmin); text-align: center; text-wrap: balance;
+    text-shadow: 0 1px 3px rgba(0,0,0,.55), 0 0 18px rgba(0,0,0,.55); }
+  #quote .text { font-size: 2.15vmin; font-weight: 500; line-height: 1.4; }
+  #quote .author { font-size: 1.5vmin; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; opacity: .82; margin-top: .6vmin; }
+  #weather { margin-left: .8em; font-weight: 500; opacity: .92; }
+  #weather:empty { display: none; }
+  #side { position: fixed; right: 1.6vmin; bottom: 1.6vmin; display: flex; flex-direction: column; align-items: flex-end; gap: 1.3vmin; color: #fff; }
+  #side > div { width: 30vmin; padding: 1.3vmin 1.8vmin; border-radius: 2.4vmin;
+    background: linear-gradient(160deg, rgba(255,255,255,.20), rgba(255,255,255,.07) 55%, rgba(255,255,255,.13));
+    backdrop-filter: blur(18px) saturate(1.5); -webkit-backdrop-filter: blur(18px) saturate(1.5);
+    box-shadow: inset 0 1px 1px rgba(255,255,255,.55), inset 0 -1px 1px rgba(255,255,255,.18), 0 1vmin 3vmin rgba(0,0,0,.22);
+    text-shadow: 0 1px 8px rgba(0,0,0,.45); }
+  #side > div[hidden] { display: none; }
+  #side .small { font-size: 1.35vmin; font-weight: 600; opacity: .85; font-variant-numeric: tabular-nums; }
+  #side .title, #song { font-size: 1.75vmin; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #artist { font-size: 1.35vmin; opacity: .8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #controls { display: flex; justify-content: center; gap: 1.8vmin; margin-top: 1vmin; }
+  #controls i { width: 4.2vmin; height: 4.2vmin; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-style: normal;
+    background: rgba(255,255,255,.14); box-shadow: inset 0 1px 1px rgba(255,255,255,.6), inset 0 -1px 1px rgba(255,255,255,.2); transition: background .2s, transform .2s; }
+  #controls i.over { background: rgba(255,255,255,.34); transform: scale(1.12); }
+  #controls svg { width: 46%; height: 46%; fill: #fff; }
+  #controls .playing .play, #controls i:not(.playing) .pause { display: none; }
+  #side > div { width: 27vmin; }
+  #media { display: grid; grid-template-columns: auto 1fr; column-gap: 1.4vmin; align-items: center;
+    background: linear-gradient(160deg, rgba(var(--tint, 255,255,255), .34), rgba(var(--tint, 255,255,255), .10) 55%, rgba(var(--tint, 255,255,255), .22)) !important; }
+  #media[hidden] { display: none !important; }
+  #art { width: 6.4vmin; height: 6.4vmin; border-radius: 1.4vmin; object-fit: cover; box-shadow: inset 0 1px 1px #fff, 0 .4vmin 1.4vmin rgba(0,0,0,.4); }
+  #art:not([src]) { display: none; }
+  #about { min-width: 0; grid-column: 2; }
+  #art:not([src]) + #about { grid-column: 1 / -1; }
+  #controls { grid-column: 1 / -1; }
+  #todos .row { display: flex; align-items: center; gap: 1vmin; margin-top: .8vmin; font-size: 1.6vmin; font-weight: 500; }
+  #todos .row span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #todos i { flex: none; width: 2.3vmin; height: 2.3vmin; border-radius: 50%; box-shadow: inset 0 0 0 .22vmin rgba(255,255,255,.8); transition: background .2s, transform .2s; }
+  #todos i.over { background: rgba(255,255,255,.75); transform: scale(1.2); }
+  #todos .row span { position: relative; transition: opacity .4s .2s; }
+  #todos .row span::after { content: ""; position: absolute; left: 0; top: 54%; width: 0; height: .2vmin; border-radius: 1vmin; background: #fff; transition: width .45s ease-out; }
+  #todos .row.done span { opacity: .6; }
+  #todos .row.done span::after { width: 100%; }
+  #todos .row.done i { background: #6fe39a; box-shadow: inset 0 0 0 .22vmin #6fe39a; }
+  #todos .row { transition: opacity .5s, transform .5s, height .35s .3s, margin-top .35s .3s; }
+  #todos .row.gone { opacity: 0; transform: translateX(1.5vmin); height: 0 !important; margin-top: 0; overflow: hidden; }
+  #countdown .row { display: flex; justify-content: space-between; gap: 1vmin; font-size: 1.6vmin; font-weight: 500; margin-top: .5vmin; }
+  #countdown .row span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #countdown .row b { flex: none; font-variant-numeric: tabular-nums; }
+  #side #stats { display: flex; justify-content: space-between; }
+  #side #stats[hidden] { display: none; }
+  .ring { position: relative; width: 7vmin; text-align: center; font-size: 1.15vmin; font-weight: 600; letter-spacing: .06em; }
+  .ring svg { width: 7vmin; height: 7vmin; transform: rotate(-90deg); display: block; }
+  .ring circle { fill: none; stroke-width: 3.4; stroke: rgba(255,255,255,.2); }
+  .ring circle + circle { stroke: #fff; stroke-linecap: round; transition: stroke-dashoffset .8s, stroke .8s; }
+  .ring b { position: absolute; left: 0; right: 0; top: 2.6vmin; font-size: 1.55vmin; font-variant-numeric: tabular-nums; }
+  /* The corner tab that brings back the hidden desktop icons: 48px square, matching the app. */
+  #iconTab { position: fixed; left: 0; top: 0; width: 34px; height: 34px; border-radius: 0 0 18px 0; display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(150deg, rgba(255,255,255,.34), rgba(255,255,255,.10) 60%, rgba(255,255,255,.2));
+    backdrop-filter: blur(14px) saturate(1.6); box-shadow: inset -1px -1px 1px rgba(255,255,255,.6), 0 2px 14px rgba(0,0,0,.28);
+    transition: width .2s, height .2s, opacity .3s; opacity: .75; }
+  #iconTab svg { width: 15px; height: 15px; fill: #fff; }
+  #iconTab.open { width: 46px; height: 46px; opacity: 1; }
+  #iconTab[hidden] { display: none; }
+  .focus #quote { visibility: hidden; }
+  .windows-bar #side { bottom: calc(52px + 1.6vmin); }
+  /* Other monitors can show less. */
+  .clock-only #cities, .clock-only #quote, .clock-only #side { display: none; }
+  .agenda #stats, .agenda #countdown { display: none !important; }
+  .agenda #cities, .agenda #quote, .agenda #media { display: none !important; }
+  .agenda #side { left: 0; right: 0; align-items: center; }
+  .agenda #side > div { width: min(80vw, 60vmin); }
+  .agenda #side .title { font-size: 2.1vmin; }
+  .agenda #todos .row { font-size: 2vmin; }
+  /* The orb itself is drawn in liquid glass by wallpaper.js; this only reserves its place. */
+  #pulse { width: 8.2vmin; height: 8.2vmin; margin-top: 2.6vmin; flex: none; }
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="info"><div id="date"></div><div id="cities"></div><div id="quote"></div><div id="pulse"></div></div>
+<div id="iconTab" hidden><svg viewBox="0 0 16 16"><rect x="1" y="1" width="6" height="6" rx="1.5"/><rect x="9" y="1" width="6" height="6" rx="1.5"/><rect x="1" y="9" width="6" height="6" rx="1.5"/><rect x="9" y="9" width="6" height="6" rx="1.5"/></svg></div>
+<div id="side">
+  <div id="event" hidden></div>
+  <div id="timer" hidden></div>
+  <div id="countdown" hidden></div>
+  <div id="todos" hidden></div>
+  <div id="stats" hidden></div>
+  <div id="media" hidden><img id="art" alt=""><div id="about"><div id="song"></div><div id="artist"></div></div>
+    <div id="controls">
+      <i data-action="previous"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14l-11-7z"/></svg></i>
+      <i data-action="play_pause"><svg class="play" viewBox="0 0 24 24"><path d="M7 4l14 8-14 8z"/></svg><svg class="pause" viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg></i>
+      <i data-action="next"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5l11 7-11 7z"/></svg></i>
+    </div>
+  </div>
+</div>
+<script src="quotes.js"></script>
+<script src="places.js"></script>
+<script src="astro.js"></script>
+<script src="scenes.js"></script>
+<script src="wallpaper.js"></script>
+<script src="calendar.js"></script>
+<script src="widgets.js"></script>
+<script src="ambient.js"></script>
+</body>
+</html>

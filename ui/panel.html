@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Pulse</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { background: transparent; overflow: hidden; color: #f4f5ff; user-select: none;
+    font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+  /* Liquid glass: Windows blurs what is behind; this adds the tint, the sheen and the bright bent edges. */
+  #card { position: relative; padding: 14px 16px 16px; border-radius: 8px;
+    background: radial-gradient(120% 60% at 12% -8%, rgba(255,255,255,.26), transparent 60%),
+      radial-gradient(90% 50% at 100% 108%, rgba(140,110,255,.30), transparent 70%),
+      linear-gradient(165deg, rgba(34,40,82,.62), rgba(14,14,34,.70));
+    box-shadow: inset 0 1.5px 0 rgba(255,255,255,.55), inset 0 -1px 0 rgba(255,255,255,.28), inset 1px 0 0 rgba(160,225,255,.38),
+      inset -1px 0 0 rgba(255,150,225,.34), inset 0 0 22px rgba(170,190,255,.16); text-shadow: 0 1px 3px rgba(0,0,0,.45); }
+  .solid #card { background: linear-gradient(165deg, rgba(38,42,78,.97), rgba(16,16,34,.98)); }
+  header { display: flex; align-items: center; gap: 9px; font-weight: 600; font-size: 13px; letter-spacing: .1em; text-transform: uppercase; cursor: move; }
+  .dot { width: 18px; height: 18px; border-radius: 50%;            /* a small liquid-glass Pulse orb */
+    background: radial-gradient(ellipse 45% 26% at 36% 22%, rgba(255,255,255,.95), transparent 70%),
+      radial-gradient(circle, #fff 0 8%, transparent 32%),
+      radial-gradient(circle at 30% 65%, rgba(94,231,255,.95), transparent 60%),
+      radial-gradient(circle at 74% 62%, rgba(255,111,216,.9), transparent 58%),
+      radial-gradient(circle at 55% 28%, rgba(123,92,255,.95), transparent 65%), rgba(160,180,255,.28);
+    box-shadow: inset 0 1px 1px rgba(255,255,255,.9), inset 0 -1px 2px rgba(255,255,255,.55), 0 0 10px 2px rgba(122,150,255,.6); }
+  .busy .dot { animation: beat 1s ease-in-out infinite; }
+  @keyframes beat { 50% { transform: scale(1.35); box-shadow: 0 0 18px 6px rgba(122,190,255,.9); } }
+  header span { flex: 1; }
+  button { font: inherit; color: inherit; background: linear-gradient(170deg, rgba(255,255,255,.22), rgba(255,255,255,.07)); border: 0; border-radius: 10px; cursor: pointer;
+    box-shadow: inset 0 1px 1px rgba(255,255,255,.55), inset 0 -1px 1px rgba(255,255,255,.18); }
+  button:hover { background: rgba(255,255,255,.2); }
+  #close { width: 28px; height: 26px; font-size: 13px; }
+  #log { max-height: 300px; overflow-y: auto; margin: 12px 0; display: flex; flex-direction: column; gap: 9px; user-select: text; }
+  #log div { font-size: 15px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; flex: none; }
+  #log .you { align-self: flex-end; max-width: 85%; padding: 7px 12px; border-radius: 15px;
+    background: linear-gradient(160deg, rgba(160,180,255,.50), rgba(110,120,255,.28));
+    box-shadow: inset 0 1px 1px rgba(255,255,255,.55), inset 0 -1px 1px rgba(255,255,255,.2); }
+  #log .pulse { padding-right: 6px; }
+  #log .error { color: #ffb4a8; font-size: 13px; }
+  #log .approval { padding: 11px 13px; border-radius: 14px; border: 1px solid #ffcf6b; background: rgba(255,190,70,.14); }
+  .approval p { overflow-wrap: anywhere; margin-bottom: 9px; }
+  .approval button { padding: 6px 18px; margin-right: 8px; font-size: 14px; }
+  .approval .yes { background: #2f9e5b; border-color: #5fd28c; }
+  #status { font-size: 12px; color: #9fd8ff; margin: -4px 0 8px; min-height: 16px; }
+  form { display: flex; gap: 8px; }
+  #attach { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; padding: 6px 6px 6px 12px; border-radius: 12px; font-size: 13px;
+    background: rgba(160,180,255,.18); box-shadow: inset 0 1px 1px rgba(255,255,255,.4); }
+  #attach[hidden] { display: none; }
+  #attach span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #attach button { width: 24px; height: 22px; font-size: 11px; }
+  input { flex: 1; min-width: 0; font: 15px inherit; color: #fff; background: rgba(255,255,255,.09); border: 1px solid rgba(255,255,255,.2); border-radius: 12px; padding: 10px 13px; outline: none; }
+  input:focus { border-color: #8fb4ff; box-shadow: 0 0 0 3px rgba(122,150,255,.28); }
+  form button { width: 44px; font-size: 16px; }
+  #mic.on { background: #e0475b; }
+  ::-webkit-scrollbar { width: 8px; } ::-webkit-scrollbar-thumb { background: rgba(255,255,255,.2); border-radius: 4px; }
+</style>
+</head>
+<body>
+<div id="card">
+  <header title="Drag to move. Double-click to put it back."><div class="dot"></div><span>Pulse</span><button id="close" title="Close (Esc)" aria-label="Close">✕</button></header>
+  <div id="log" aria-live="polite"></div>
+  <div id="status"></div>
+  <div id="attach" hidden><span></span><button type="button" title="Remove the file" aria-label="Remove the file">✕</button></div>
+  <form id="form">
+    <input id="input" autocomplete="off" placeholder="Type a question…" aria-label="Question" maxlength="2000">
+    <button type="button" id="mic" title="Speak" aria-label="Speak">🎤</button>
+    <button title="Send" aria-label="Send">➤</button>
+  </form>
+</div>
+<script>
+'use strict';
+const GREETINGS = ['What’s up?', 'What’s on your mind?', 'Hey there. What can I do for you?', 'I’m listening. What’s up?'];
+const $ = id => document.getElementById(id);
+const card = $('card'), log = $('log'), input = $('input'), status_ = $('status'), mic = $('mic');
+const send = msg => window.ipc && window.ipc.postMessage(JSON.stringify(msg));
+if (!window.__FROSTED__) document.documentElement.classList.add('solid');
+
+// Tells the wallpaper's orb what Pulse is doing.
+let mood = 'idle';
+function state(next, envelope) {
+  if (next === mood && !envelope) return;
+  mood = next;
+  send({ type: 'state', state: next, envelope, step: 70 });
+}
+// How loud the speech is, every 70 ms, so the orb can move with the voice.
+function loudness(base64) {
+  const bytes = atob(base64), rate = bytes.charCodeAt(24) | (bytes.charCodeAt(25) << 8), step = Math.round(rate * .07) * 2, out = [];
+  for (let at = 44; at + 1 < bytes.length; at += step) {
+    let sum = 0, n = 0;
+    for (let i = at; i + 1 < Math.min(at + step, bytes.length); i += 2, n++) {
+      const v = (bytes.charCodeAt(i) | (bytes.charCodeAt(i + 1) << 8)) << 16 >> 16;
+      sum += v * v;
+    }
+    out.push(Math.min(100, Math.round(Math.sqrt(sum / Math.max(1, n)) / 50)));
+  }
+  return out;
+}
+
+// The title bar moves the box. Dragging starts only once the mouse moves, so a double-click still registers.
+let grip = null;
+const bar = document.querySelector('header');
+bar.addEventListener('mousedown', e => { grip = e.button === 0 && !e.target.closest('button') ? [e.screenX, e.screenY] : null; });
+addEventListener('mousemove', e => {
+  if (grip && e.buttons & 1 && Math.hypot(e.screenX - grip[0], e.screenY - grip[1]) > 4) { grip = null; send({ type: 'drag' }); }
+});
+addEventListener('mouseup', () => { grip = null; });
+bar.addEventListener('dblclick', e => { if (!e.target.closest('button')) send({ type: 'home' }); });
+
+let answer = null, spoken = false, listening = false, autoSend = 0, micAvailable = false;
+
+function line(cls, text) {
+  const e = document.createElement('div');
+  e.className = cls; e.textContent = text;
+  log.append(e); log.scrollTop = log.scrollHeight;
+  return e;
+}
+function setStatus(text) { status_.textContent = text; }
+function setListening(on) {
+  listening = on;
+  mic.classList.toggle('on', on);
+  card.classList.toggle('busy', on);
+  if (on) setStatus('Listening…');
+  state(on ? 'listening' : 'idle');
+}
+// ---- reading answers aloud, one sentence at a time
+let voiceChat = false, interruptible = true, saidAloud = '', musicStarted = false;
+let gen = 1, aloud = false, unsent = '', waiting = [], queue = [], player = null, talking = false, complete = false;
+
+const isSpeaking = () => talking || waiting.length > 0 || queue.length > 0;
+function stopSpeaking() {
+  gen++;
+  aloud = false; unsent = ''; waiting = []; queue = []; talking = false; complete = false;
+  if (player) { player.onended = player.onerror = null; player.pause(); player = null; }
+  speechSynthesis.cancel();
+  send({ type: 'hush', gen });
+}
+function say(text) {
+  text = text.replace(/https?:\/\/\S+/g, '').replace(/[*_#`]/g, '').trim();
+  if (!/[\p{L}\p{N}]/u.test(text)) return;
+  waiting.push(text);
+  send({ type: 'say', text, gen });
+}
+// Hands over each finished sentence while the rest of the answer is still arriving.
+function sayFinished(flush) {
+  let m;
+  while ((m = unsent.match(/^[\s\S]{20,}?[.!?…](?=\s)|^[\s\S]*?\n+/))) { say(m[0]); unsent = unsent.slice(m[0].length); }
+  if (flush) { say(unsent); unsent = ''; }
+}
+function playNext() {
+  if (talking) return;
+  const next = queue.shift();
+  if (!next) {
+    if (complete && !waiting.length) { complete = false; setStatus(''); afterAnswer(); }
+    return;
+  }
+  talking = true;
+  saidAloud += ' ' + next.text;
+  if (interruptible && micAvailable && voiceChat && !musicStarted) send({ type: 'talking' });
+  setStatus(interruptible && voiceChat ? 'Speaking…  (just talk to interrupt)' : 'Speaking…  (Esc to stop)');
+  const mine = gen, ended = () => { if (mine !== gen) return; talking = false; player = null; playNext(); };
+  if (next.audio) {
+    state('speaking', loudness(next.audio));
+    player = new Audio('data:audio/wav;base64,' + next.audio);
+    player.onended = player.onerror = ended;
+    player.play().catch(ended);
+  } else {                                    // natural voice unavailable: use the Windows one
+    state('speaking', Array.from({ length: next.text.length }, (_, i) => 25 + (i * 37) % 55));
+    const u = new SpeechSynthesisUtterance(next.text);
+    const voices = speechSynthesis.getVoices();
+    u.voice = voices.find(v => v.localService && v.lang === 'en-US') || voices.find(v => v.lang.startsWith('en')) || null;
+    u.lang = 'en-US';
+    u.onend = u.onerror = ended;
+    speechSynthesis.speak(u);
+  }
+}
+
+// After an answer: in a spoken conversation, keep listening without needing the wake word.
+function afterAnswer() {
+  if (musicStarted) { musicStarted = false; voiceChat = false; }   // wait for the wake word over the music
+  if (voiceChat && micAvailable) { setListening(true); send({ type: 'follow' }); }
+  else { state('idle'); send({ type: 'spoken' }); }
+}
+// Speakers can feed Pulse's own words back into the microphone; ignore those.
+function isEcho(text) {
+  const words = t => t.toLowerCase().match(/[\p{L}\p{N}']+/gu) || [];
+  const heard = words(text), said = new Set(words(saidAloud));
+  return heard.length >= 3 && heard.filter(w => said.has(w)).length / heard.length > .8;
+}
+function chime() {
+  const audio = new AudioContext();
+  [880, 1174.7, 1568].forEach((pitch, i) => {
+    const tone = audio.createOscillator(), gain = audio.createGain(), at = audio.currentTime + i * .17;
+    tone.frequency.value = pitch;
+    gain.gain.setValueAtTime(.0001, at);
+    gain.gain.exponentialRampToValueAtTime(.18, at + .02);
+    gain.gain.exponentialRampToValueAtTime(.0001, at + .9);
+    tone.connect(gain).connect(audio.destination);
+    tone.start(at); tone.stop(at + 1);
+  });
+  setTimeout(() => audio.close(), 2000);
+}
+// "Thanks" on its own (not "thanks, now open Spotify") ends a spoken conversation.
+const THANKS = /^\W*((ok(ay)?|great|perfect|cool|awesome|nice|alright|all right|no)\W+)*(thanks|thank you)(\W+(so much|very much|a lot|pulse|that['’]s all))*\W*$/i;
+function ask(text, byVoice) {
+  voiceChat = byVoice;
+  saidAloud = '';
+  musicStarted = false;
+  clearTimeout(autoSend);
+  stopSpeaking();
+  text = text.trim();
+  if (!text) return;
+  spoken = byVoice;
+  setListening(false);
+  input.value = '';
+  line('you', text);
+  answer = line('pulse', '');
+  card.classList.add('busy');
+  setStatus('Thinking…');
+  state('thinking');
+  send({ type: 'ask', text, voice: byVoice, now: new Date().toString() });
+}
+
+// ---- called by the app
+window.pulse = {
+  open(options) {
+    micAvailable = options.mic;
+    interruptible = options.interrupt;
+    voiceChat = options.listening; saidAloud = '';
+    mic.hidden = !micAvailable;
+    log.replaceChildren();
+    answer = null; input.value = ''; setStatus(''); setListening(false); card.classList.remove('busy');
+    attach('');
+    line('pulse', GREETINGS[Math.floor(Math.random() * GREETINGS.length)]);
+    if (options.listening) setListening(true);
+    setTimeout(() => input.focus(), 30);
+    report();
+  },
+  listening() { voiceChat = true; stopSpeaking(); clearTimeout(autoSend); input.value = ''; setListening(true); },
+  interrupted() { stopSpeaking(); card.classList.remove('busy'); input.value = ''; voiceChat = true; setListening(true); },
+  partial(text) { if (listening) input.value = text; },
+  transcribing() { if (listening) { setStatus('Writing that down…'); state('thinking'); } },
+  heard(text) {
+    if (!listening) return;                       // the user started typing instead
+    setListening(false);
+    if (!text || isEcho(text)) {                  // a cough, or Pulse hearing itself
+      if (voiceChat) { setListening(true); send({ type: 'follow' }); }
+      else { setStatus('I didn’t catch that.'); send({ type: 'idle' }); }
+      return;
+    }
+    if (/^\W*(goodbye|good bye|stop listening|that['’]s all)\W*$/i.test(text)) { send({ type: 'close' }); return; }
+    if (THANKS.test(text)) {                      // stay open, but wait for the wake word again
+      voiceChat = false;
+      input.value = '';
+      line('you', text); line('pulse', 'You’re welcome.');
+      setStatus('');
+      send({ type: 'idle' });
+      return;
+    }
+    input.value = text;
+    setStatus('Got it.');
+    autoSend = setTimeout(() => ask(input.value, true), 700);   // a moment to see what was heard
+  },
+  quiet() { setListening(false); setStatus(''); },
+  micError(message) { setListening(false); setStatus('Microphone unavailable: ' + message); },
+  aloud(on) { aloud = on; },
+  audio(g, data) {
+    if (g !== gen || !waiting.length) return;
+    queue.push({ text: waiting.shift(), audio: data });
+    playNext();
+  },
+  delta(text) {
+    if (!answer) return;
+    answer.textContent += text; log.scrollTop = log.scrollHeight;
+    if (!isSpeaking()) setStatus('');
+    if (aloud) { unsent += text; sayFinished(false); }
+  },
+  working(text) { setStatus(text); },
+  remind(text, focus) {
+    const said = focus ? 'Focus session done. Time for a break.' : (/\b(timer|alarm)\b/i.test(text) ? 'Time’s up: ' : 'Reminder: ') + text;
+    line('approval', '⏰ ' + said);
+    chime();
+  },
+  approve(id, text) {
+    const box = line('approval', '');
+    const what = document.createElement('p');
+    what.textContent = text;                       // shown exactly as the app will do it
+    const choose = (ok, label) => {
+      const b = document.createElement('button');
+      b.textContent = label; b.className = ok ? 'yes' : 'no';
+      b.onclick = () => {
+        send({ type: 'approval', id, ok });
+        box.textContent = (ok ? 'Allowed: ' : 'Not allowed: ') + text;
+      };
+      return b;
+    };
+    box.append(what, choose(true, 'Allow'), choose(false, 'Don’t allow'));
+    log.scrollTop = log.scrollHeight;
+    setStatus('Waiting for your OK…');
+  },
+  done() {
+    card.classList.remove('busy');
+    if (!aloud) { setStatus(''); afterAnswer(); return; }
+    sayFinished(true);
+    complete = true;                          // "spoken" follows once the last sentence has played
+    playNext();
+  },
+  failed(message) {
+    card.classList.remove('busy'); setStatus('');
+    if (answer && !answer.textContent) answer.remove();
+    line('error', message);
+    afterAnswer();
+  },
+  stop: stopSpeaking,
+  music() { musicStarted = true; },
+  attached(name) {
+    attach(name);
+    line('pulse', `I have “${name}”. What would you like to know? While it’s attached, I won’t open or change anything.`);
+    setTimeout(() => input.focus(), 30);
+  },
+  problem(text) { line('error', text); },
+};
+
+function attach(name) {
+  $('attach').hidden = !name;
+  $('attach').querySelector('span').textContent = name ? `📎 ${name}` : '';
+  input.placeholder = name ? 'Ask about this file…' : 'Type a question…';
+}
+$('attach').querySelector('button').onclick = () => { attach(''); send({ type: 'detach' }); };
+addEventListener('dragover', e => e.preventDefault());
+
+// ---- user input
+$('form').onsubmit = e => { e.preventDefault(); ask(input.value, false); };
+input.oninput = () => {
+  voiceChat = false;                               // typing ends the spoken conversation
+  if (listening) { setListening(false); setStatus(''); send({ type: 'idle' }); }
+  clearTimeout(autoSend);
+};
+mic.onclick = () => {
+  if (listening) { voiceChat = false; setListening(false); setStatus(''); send({ type: 'idle' }); return; }
+  stopSpeaking(); voiceChat = true; input.value = ''; setListening(true); send({ type: 'mic' });
+};
+$('close').onclick = () => send({ type: 'close' });
+addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  if (isSpeaking()) { stopSpeaking(); setStatus(''); afterAnswer(); }
+  else send({ type: 'close' });
+});
+
+// The window is only as tall as the card, so nothing invisible blocks clicks on the desktop.
+function report() { send({ type: 'size', height: Math.ceil(card.getBoundingClientRect().height) }); }
+new ResizeObserver(report).observe(card);
+</script>
+</body>
+</html>

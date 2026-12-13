@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Pulse</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; user-select: none;
+    font: 600 12px "Segoe UI Variable Text", "Segoe UI", sans-serif; color: #fff; }
+  body { display: flex; align-items: center; justify-content: center; }
+  div { width: 88vmin; height: 88vmin; border-radius: 50%; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 9%; box-sizing: border-box;
+    border: 2px dashed rgba(255,255,255,.9); background: radial-gradient(circle, rgba(120,140,255,.35), rgba(40,46,92,.45));
+    text-shadow: 0 1px 4px #000; animation: pulse 1s ease-in-out infinite alternate; }
+  @keyframes pulse { to { transform: scale(1.07); } }
+</style>
+</head>
+<body><div>Drop to ask</div></body>
+</html>
