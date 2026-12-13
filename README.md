@@ -1,5 +1,7 @@
 # Pulse
 
+![The Pulse wallpaper: a glass clock, world clocks and the orb over a space scene](docs/screenshot.png)
+
 A live wallpaper for Windows: a large glass clock, date, world clocks, a daily quote over animated
 scenes, and Pulse, a glowing orb you can ask questions.
 
